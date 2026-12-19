@@ -14,16 +14,16 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: '20', cache: 'npm' }
       - run: npm ci
       - name: Build portable + installer
-        run: npx electron-builder --win portable nsis --x64 --publish never -c.win.signAndEditExecutable=true
+        run: npx electron-builder --win portable nsis --x64 --publish never
       - name: Checksums + update feed
         shell: pwsh
         run: |
-          Get-ChildItem dist/*.exe, dist/*.zip | ForEach-Object {
+          Get-ChildItem dist -File | Where-Object { $_.Extension -in '.exe','.zip' } | ForEach-Object {
             $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$($_.Name)  $h  $($_.Length)" | Out-File -Append dist/SHA256SUMS.txt -Encoding utf8
           }
