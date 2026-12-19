@@ -93,7 +93,8 @@ const NAV = {
       { id: 'bookings', label: 'الحجوزات', ic: '▣' },
       { id: 'customers', label: 'العملاء', ic: '☺' },
       { id: 'commissions', label: 'العمولات', ic: '◈' },
-      { id: 'catalog', label: 'الكتالوج المتاح', ic: '▤' }
+      { id: 'catalog', label: 'الكتالوج المتاح', ic: '▤' },
+      { id: 'conflicts', label: 'التعارضات', ic: '⚠' }
     ]}
   ],
   platform: [
@@ -107,7 +108,8 @@ const NAV = {
       { id: 'overview', label: 'نظرة عامة', ic: '▦' },
       { id: 'hotels', label: 'الفنادق', ic: '▤' },
       { id: 'rooms', label: 'الغرف', ic: '▩' },
-      { id: 'rates', label: 'الأسعار', ic: '◈' }
+      { id: 'rates', label: 'الأسعار', ic: '◈' },
+      { id: 'conflicts', label: 'التعارضات', ic: '⚠' }
     ]}
   ]
 };
@@ -288,7 +290,8 @@ const LOADERS = {
   commissions: async () => ({ kind: 'commissions', data: await api('r=agent/commissions') }),
   catalog: async () => ({ kind: 'catalog', data: await api('r=agent/catalog') }),
   hotels: async () => ({ kind: 'supHotels', data: await api('r=supplier/hotels') }),
-  accounts: async () => ({ kind: 'accounts', data: await api('r=platform/accounts' + (window.__acctFilter ? '&filter=' + window.__acctFilter : '')) })
+  accounts: async () => ({ kind: 'accounts', data: await api('r=platform/accounts' + (window.__acctFilter ? '&filter=' + window.__acctFilter : '')) }),
+  conflicts: async () => ({ kind: 'conflicts', data: { fails: readFail(), queued: readQ() } })
 };
 
 async function loadView(view, silent) {
@@ -380,6 +383,23 @@ const ACTIONS = {
       const res = await send('r=hotel/rate/set', { rate_plan_id: Number(el.dataset.id), net_price: Number(v.net_price), date: v.date || '' }, 'تعديل السعر');
       await afterWrite(res);
     }, 'حفظ السعر');
+  },
+  'conf-retry': async (el) => {
+    const id = el.dataset.id;
+    const fails = readFail();
+    const op = fails.find((f) => f.id === id);
+    if (!op) { toast('العملية مش موجودة', true); return; }
+    writeFail(fails.filter((f) => f.id !== id));
+    const q = readQ(); q.push({ id: op.id, params: op.params, body: op.body, label: op.label, at: Date.now() }); writeQ(q);
+    await flushQueue();
+    await loadView('conflicts', true);
+    refreshQueueBadge();
+  },
+  'conf-drop': async (el) => {
+    const id = el.dataset.id;
+    writeFail(readFail().filter((f) => f.id !== id));
+    await loadView('conflicts', true);
+    refreshQueueBadge();
   },
   'sup-rate': (el) => {
     openModal('تعديل سعر الفترة', [
@@ -676,6 +696,25 @@ const RENDER = {
     const rows = (d.rooms || []).map((r) => `<tr><td class="strong">${esc(r.hotel)}</td><td>${esc(r.name_ar)}</td><td class="tiny muted" dir="ltr">${esc(r.name_en || '')}</td><td class="num">${r.capacity || '—'}</td><td class="num">${r.size_sqm || '—'}</td><td>${esc(r.view_ar || '')}</td></tr>`).join('');
     return head('الغرف', `${(d.rooms || []).length} غرفة`, '')
       + panel('الغرف', (d.rooms || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الغرفة</th><th>بالإنجليزية</th><th>السعة</th><th>المساحة</th><th>الإطلالة</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد غرف', ''));
+  },
+
+  conflicts(d) {
+    const fails = d.fails || [];
+    const queued = d.queued || [];
+    const when = (t) => { try { return new Date(t).toLocaleString(LOC, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return '—'; } };
+    const rows = fails.map((f) => `<tr>
+      <td class="strong">${esc(f.label || f.params)}</td>
+      <td class="tiny muted" dir="ltr">${esc(f.params)}</td>
+      <td>${esc(f.error || 'مرفوض')}</td>
+      <td class="tiny muted">${when(f.at)}</td>
+      <td>
+        <button class="btn" data-act="conf-retry" data-id="${esc(f.id)}">إعادة المحاولة</button>
+        <button class="btn btn-danger" data-act="conf-drop" data-id="${esc(f.id)}">حذف</button>
+      </td></tr>`).join('');
+    const qrows = queued.map((q) => `<tr><td class="strong">${esc(q.label || q.params)}</td><td class="tiny muted" dir="ltr">${esc(q.params)}</td><td class="tiny muted">${when(q.at)}</td></tr>`).join('');
+    return head('التعارضات والمزامنة', fails.length ? `${fails.length} تعديل مرفوض` : 'مفيش تعارضات', 'التعديل المرفوض بيظهر هنا ومش بيتطبق على السيرفر')
+      + panel('تعديلات مرفوضة', fails.length, rows ? `<div class="scroll"><table><thead><tr><th>العملية</th><th>الطلب</th><th>سبب الرفض</th><th>الوقت</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('مفيش تعارضات', 'كل التعديلات اللي عملتها اتطابقت على السيرفر.'))
+      + panel('في انتظار المزامنة', queued.length, qrows ? `<div class="scroll"><table><thead><tr><th>العملية</th><th>الطلب</th><th>الوقت</th></tr></thead><tbody>${qrows}</tbody></table></div>` : empty('الطابور فاضي', 'مفيش تعديلات محفوظة محليًا.'));
   },
 
   supRates(d) {
