@@ -1,9 +1,9 @@
 {
-  "version": "1.0.6",
-  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.6/XTravel-Setup-1.0.6.exe",
-  "sha256": "68be2588c3ec80a80783834a959439b6cec028b4a7c48e1d9ba9bb9c31918c38",
-  "size": 74425017,
+  "version": "1.0.7",
+  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.7/XTravel-Setup-1.0.7.exe",
+  "sha256": "c0d3bd653881b28f1692d95a6f8c3cd39f34d78a9e732ef6bdf9abc302fccdb6",
+  "size": 74425387,
   "min_version": "1.0.0",
-  "notes": "XTravel desktop 1.0.6",
-  "released_at": "2026-12-20T00:46:00Z"
+  "notes": "XTravel desktop 1.0.7 — دور المالك: لوحة المنصة الكاملة، كل الفنادق والأسعار والحجوزات، ومراجعة الحسابات",
+  "released_at": "2026-12-19T23:14:43Z"
 }
