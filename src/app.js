@@ -159,11 +159,17 @@ const nf = new Intl.NumberFormat('en-US');
 const CUR = { EGP: 'ج.م', USD: 'دولار', SAR: 'ر.س', EUR: 'يورو' };
 const money = (n, cur) => (n == null ? '—' : nf.format(Math.round(Number(n) * 100) / 100) + ' ' + (CUR[cur] || cur || 'ج.م'));
 const LOC = 'ar-EG-u-nu-latn';
+const ZERO_DATE = /^0{4}-0{2}-0{2}/;
 const dt = (s) => {
-  if (!s) return '—';
+  if (!s || ZERO_DATE.test(String(s))) return '—';
   const d = new Date(String(s).length <= 10 ? s + 'T00:00:00' : s);
-  if (isNaN(d)) return String(s);
+  if (isNaN(d) || d.getFullYear() < 1900) return '—';
   return d.toLocaleDateString(LOC, { day: '2-digit', month: 'short', year: 'numeric' });
+};
+const validity = (from, to) => {
+  const a = (!from || ZERO_DATE.test(String(from))) ? 'مفتوح' : dt(from);
+  const b = (!to || ZERO_DATE.test(String(to))) ? 'مفتوح' : dt(to);
+  return `<span dir="ltr" style="display:inline-block">${a} → ${b}</span>`;
 };
 const dtShort = (s) => {
   if (!s) return '—';
@@ -738,7 +744,7 @@ const RENDER = {
       <td class="strong">${esc(p.unit_type || p.name_ar)}</td><td>${esc(p.name_ar)}</td><td>${esc(p.mode)} · ${esc(p.meal_plan)}</td>
       <td class="num strong">${money(p.net_price, p.currency)}</td><td class="num">${p.weekend_price ? money(p.weekend_price, p.currency) : '—'}</td>
       <td class="num">${p.min_stay || 1}</td>
-      <td class="tiny muted">${p.valid_from ? range(p.valid_from, p.valid_to) : '—'}</td>
+      <td class="tiny muted">${validity(p.valid_from, p.valid_to)}</td>
       <td>${badge(p.status)}</td>
       <td><button class="btn" data-act="rate" data-id="${p.id}" data-price="${p.net_price}">تعديل</button></td></tr>`).join('');
     return head('الأسعار', `${d.rate_plans.length} خطة سعر · عملة ${d.currency}`, `تجاوزات يومية: ${(d.day_overrides || []).length}`)
@@ -920,7 +926,7 @@ const RENDER = {
     const list = d.rates || [];
     const rows = list.map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.room || '') + ' ' + (r.city_ar || '')).toLowerCase())}">
       <td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="tiny muted">${esc(r.city_ar || '')}</td>
-      <td class="num" dir="ltr">${esc(r.valid_from || '—')} → ${esc(r.valid_to || '—')}</td>
+      <td class="num">${validity(r.valid_from, r.valid_to)}</td>
       <td class="num strong">${money(r.price_single, r.currency)}</td>
       <td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td>
       <td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td></tr>`).join('');
@@ -964,7 +970,7 @@ const RENDER = {
   },
 
   supRates(d) {
-    const rows = (d.rates || []).map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.room || '') + ' ' + (r.valid_from || '') + ' ' + (r.valid_to || '') + ' ' + (r.currency || '')).toLowerCase())}"><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num" dir="ltr" style="font-variant-numeric:tabular-nums">${esc(r.valid_from || '—')} → ${esc(r.valid_to || '—')}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td>${r.valid_to && r.valid_to < new Date().toISOString().slice(0,10) ? badge('expired') : badge('active')}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
+    const rows = (d.rates || []).map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.room || '') + ' ' + (r.valid_from || '') + ' ' + (r.valid_to || '') + ' ' + (r.currency || '')).toLowerCase())}"><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num" style="font-variant-numeric:tabular-nums">${validity(r.valid_from, r.valid_to)}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td>${r.valid_to && r.valid_to < new Date().toISOString().slice(0,10) ? badge('expired') : badge('active')}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
       <td><button class="btn" data-act="sup-rate" data-room="${r.room_id}" data-from="${esc(r.valid_from)}" data-to="${esc(r.valid_to || '')}" data-s="${r.price_single || ''}" data-d="${r.price_double || ''}" data-t="${r.price_triple || ''}" data-cur="${esc(r.currency || 'EGP')}">تعديل</button></td></tr>`).join('');
     return head('الأسعار', `${(d.rates || []).length} فترة سعرية — بنعرض أحدث 500`, 'اضغط «تعديل» لتغيير سعر الفترة — بيتزامن مع الموقع فورًا')
       + panel('فترات الأسعار', (d.rates || []).length, filterInput('tbl-rates', 'ابحث بالفندق أو الغرفة أو التاريخ') + '<span class="filter-note tiny muted"></span>' + (rows ? `<div class="scroll"><table id="tbl-rates"><thead><tr><th>الفندق</th><th>الغرفة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا أسعار بعد', 'أضف فترة سعرية لكل غرفة عشان تظهر في الكتالوج.', 'tag')));
