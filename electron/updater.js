@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const { URL } = require('url');
 
-const FEED = process.env.XT_UPDATE_FEED || 'https://xtravel.rf.gd/updates/win/latest.json';
+const FEED = process.env.XT_UPDATE_FEED || 'https://raw.githubusercontent.com/bookhubnet-cpu/xtravel-desktop/main/updates/win/latest.json';
 
 function cmp(a, b) {
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
