@@ -792,10 +792,15 @@ const RENDER = {
 
   invoices(d) {
     const per = (d.settlement_periods || []).map((p) => `<tr><td class="num">${esc(p.statement_no || p.id)}</td><td class="num">${range(p.period_start, p.period_end)}</td><td class="num">${money(p.total_gross, 'ج.م')}</td><td class="num">${money(p.total_commission, 'ج.م')}</td><td class="num strong">${money(p.total_net, 'ج.م')}</td><td>${badge(p.status)}</td></tr>`).join('');
-    const fol = (d.folio_lines || []).map((f) => `<tr><td class="num">${esc(f.booking_id)}</td><td>${esc(f.description || f.label || f.kind || '—')}</td><td class="num">${money(f.amount, f.currency || 'ج.م')}</td></tr>`).join('');
+    const KIND_AR = { room: 'إقامة', extras: 'خدمات إضافية', fee: 'رسوم', refund: 'استرداد', tax: 'ضريبة', service: 'خدمة', discount: 'خصم' };
+    const fol = (d.folio_lines || []).map((f) => `<tr><td class="num">#${esc(f.booking_id)}</td>
+      <td>${esc(f.description_ar || KIND_AR[f.kind] || f.kind || '—')}</td>
+      <td>${esc(KIND_AR[f.kind] || f.kind || '')}</td>
+      <td class="num strong" style="color:${Number(f.amount) < 0 ? '#b91c1c' : '#0b1b33'}">${money(f.amount, f.currency || 'ج.م')}</td>
+      <td>${f.voided_at ? badge('void') : badge('paid')}</td></tr>`).join('');
     return head('الفواتير والتسويات', 'كشوف التسوية وبنود الفوليو', '')
       + panel('كشوف التسوية', (d.settlement_periods || []).length, per ? `<table><thead><tr><th>الكشف</th><th>الفترة</th><th>الإجمالي</th><th>العمولة</th><th>الصافي</th><th>الحالة</th></tr></thead><tbody>${per}</tbody></table>` : empty('لا توجد كشوف تسوية بعد', 'الكشف بيتكوّن آليًا من الحجوزات المسددة.'))
-      + panel('بنود الفوليو', (d.folio_lines || []).length, fol ? `<table><thead><tr><th>الحجز</th><th>البند</th><th>المبلغ</th></tr></thead><tbody>${fol}</tbody></table>` : empty('لا توجد بنود فوليو', ''));
+      + panel('بنود الفوليو', (d.folio_lines || []).length, fol ? `<table><thead><tr><th>الحجز</th><th>البيان</th><th>النوع</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>${fol}</tbody></table>` : empty('لا توجد بنود فوليو', ''));
   },
 
   occupancy(d) {
