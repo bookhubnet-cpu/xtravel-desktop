@@ -683,7 +683,7 @@ function barChart(days, opts) {
   const bars = days.map((d) => `<div data-t="${esc(d.label)} · ${d.v}${o.unit || ''}" style="height:${Math.max(3, (d.v / max) * 100)}%" data-h="${d.v}"></div>`).join('');
   const avg = days.length ? Math.round(days.reduce((a, d) => a + d.v, 0) / days.length) : 0;
   return `<div class="chart"><div class="bars">${bars}</div>
-    <div class="axis"><span>${esc(days[0] ? days[0].label : '')}</span><span>${esc(days[Math.floor(days.length / 2)] ? days[Math.floor(days.length / 2)].label : '')}</span><span>${esc(days[days.length - 1] ? days[days.length - 1].label : '')}</span></div>
+    <div class="axis" dir="ltr"><span>${esc(days[0] ? days[0].label : '')}</span><span>${esc(days[Math.floor(days.length / 2)] ? days[Math.floor(days.length / 2)].label : '')}</span><span>${esc(days[days.length - 1] ? days[days.length - 1].label : '')}</span></div>
     <div class="tiny muted" style="margin-top:8px">المتوسط اليومي ${nf.format(avg)}${o.unit || ''} · أعلى يوم ${nf.format(max)}${o.unit || ''}</div></div>`;
 }
 function panel(title, count, inner) {
