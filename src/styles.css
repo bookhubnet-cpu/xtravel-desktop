@@ -283,3 +283,7 @@ td .ref,td.num[dir="ltr"]{font-family:ui-monospace,SFMono-Regular,Menlo,monospac
 .drawer h3{font-size:17px;margin-bottom:4px;color:var(--ink)}
 .drawer .kv{display:grid;grid-template-columns:120px 1fr;gap:10px 12px;margin-top:16px;font-size:13px}
 .drawer .kv .k{color:var(--ink-3)}
+
+tr.is-void{background:#fef7f7}
+tr.is-void td{color:#8a5a5a}
+tr.is-void td:nth-child(5){text-decoration:line-through}

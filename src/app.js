@@ -836,15 +836,26 @@ const RENDER = {
   },
 
   commissions(d) {
-    const rows = (d.lines || []).map((l) => `<tr><td class="strong num" style="direction:ltr;text-align:right">${esc(l.reference)}</td><td>${esc(l.item_title)}</td><td class="num">${money(l.gross_amount, 'ج.م')}</td><td class="num">${money(l.net_amount, 'ج.م')}</td><td class="num strong">${money(l.markup_amount, 'ج.م')}</td><td class="num">${l.rate_percent || 0}%</td><td>${badge(l.status)}</td></tr>`).join('');
-    return head('العمولات', 'فرق السعر على حجوزات المكتب', 'الإجمالي: ' + money(d.total, d.currency))
-      + panel('تفصيل العمولات', (d.lines || []).length, rows ? `<table><thead><tr><th>المرجع</th><th>الوحدة</th><th>الإجمالي</th><th>الصافي</th><th>العمولة</th><th>النسبة</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>` : empty('لا توجد عمولات بعد', ''));
+    const lines = d.lines || [];
+    const isCancelled = (l) => String(l.status || '').toLowerCase() === 'cancelled';
+    const counted = lines.filter((l) => !isCancelled(l));
+    const voided = lines.filter(isCancelled);
+    const sum = (arr) => arr.reduce((a, l) => a + (Number(l.markup_amount) || 0), 0);
+    const countedTotal = sum(counted);
+    const voidedTotal = sum(voided);
+    const rows = lines.map((l) => `<tr${isCancelled(l) ? ' class="is-void"' : ''}><td class="strong num" style="direction:ltr;text-align:right">${esc(l.reference)}</td><td>${esc(l.item_title)}</td><td class="num">${money(l.gross_amount, 'ج.م')}</td><td class="num">${money(l.net_amount, 'ج.م')}</td><td class="num strong">${money(l.markup_amount, 'ج.م')}</td><td class="num">${l.rate_percent || 0}%</td><td>${badge(l.status)}</td></tr>`).join('');
+    const note = voided.length
+      ? `<div class="tiny muted" style="margin:0 0 10px">الإجمالي المعتمد ${money(countedTotal, 'ج.م')} من ${counted.length} حجزًا. مستبعد: ${voided.length} حجزًا ملغيًا بقيمة ${money(voidedTotal, 'ج.م')} — ظاهرة في الجدول بعلامة «ملغي» ومش محتسبة في الإجمالي.</div>`
+      : `<div class="tiny muted" style="margin:0 0 10px">الإجمالي المعتمد ${money(countedTotal, 'ج.م')} من ${counted.length} حجزًا، وكلها محتسبة.</div>`;
+    return head('العمولات', 'فرق السعر على حجوزات المكتب', 'الإجمالي المعتمد: ' + money(countedTotal, 'ج.م'))
+      + panel('تفصيل العمولات', lines.length, note + (rows ? `<div class="scroll"><table><thead><tr><th>المرجع</th><th>الوحدة</th><th>الإجمالي</th><th>الصافي</th><th>العمولة</th><th>النسبة</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد عمولات بعد', '')));
   },
 
   catalog(d) {
     const props = (d.properties || []).map((p) => `<tr><td class="strong">${esc(p.title_ar)}</td><td>${esc(p.neighborhood_ar || p.city || '')}</td><td>${esc(p.property_type || '')}</td><td class="num">${p.bedrooms || 0}</td><td class="num">${p.guests_max || 0}</td><td class="num strong">${money(p.price_daily_egp, 'ج.م')}</td><td>${p.is_published ? badge('published') : badge('draft')}</td><td><button class="btn" data-act="booking-new">احجز</button></td></tr>`).join('');
-    const hotels = (d.hotels || []).map((h) => `<tr><td class="strong">${esc(h.name_ar)}</td><td>${esc(h.area_ar || '')} · ${esc(h.city_ar || '')}</td><td class="num">${h.rooms}</td><td class="num strong">${h.min_price ? money(h.min_price, h.currency) : '—'}</td><td>${badge(h.availability === 'متاح' ? 'confirmed' : 'neutral')}</td></tr>`).join('');
-    return head('الكتالوج المتاح', `${(d.properties || []).length} وحدة · ${(d.hotels || []).length} فندق`, 'أسعار الموقع الحقيقية')
+    const hotels = (d.hotels || []).map((h) => `<tr><td class="strong">${esc(h.name_ar)}</td><td>${esc(h.area_ar || '')} · ${esc(h.city_ar || '')}</td><td class="num">${h.rooms}</td><td class="num strong">${h.min_price_egp ? money(h.min_price_egp, 'ج.م') : '—'}</td><td>${badge(h.availability === 'متاح' ? 'confirmed' : 'neutral')}</td></tr>`).join('');
+    const fx = d.fx && d.fx.usd_egp ? `الأسعار كلها بالجنيه المصري · الدولار محوّل بسعر ${nf.format(d.fx.usd_egp)} ج.م (تحديث ${dt(d.fx.updated_at)})` : 'الأسعار كلها بالجنيه المصري';
+    return head('الكتالوج المتاح', `${(d.properties || []).length} وحدة · ${(d.hotels || []).length} فندق`, fx)
       + panel('الوحدات المعروضة', (d.properties || []).length, props ? `<div class="scroll"><table><thead><tr><th>الوحدة</th><th>المنطقة</th><th>النوع</th><th>غرف</th><th>ضيوف</th><th>سعر الليلة</th><th>الحالة</th><th></th></tr></thead><tbody>${props}</tbody></table></div>` : empty('لا وحدات مسجّلة', 'سجّل وحدات الفندق عشان تظهر مصفوفة التوفر.', 'layers'))
       + panel('الفنادق', (d.hotels || []).length, hotels ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>المنطقة</th><th>غرف</th><th>أقل سعر</th><th>التوفر</th></tr></thead><tbody>${hotels}</tbody></table></div>` : empty('لا فنادق في الكتالوج', 'الفنادق اللي بتوردها هتظهر هنا مع حالة النشر وأقل سعر.', 'building'));
   },
@@ -911,10 +922,10 @@ const RENDER = {
     const rows = list.map((h) => `<tr data-search="${esc(((h.name_ar || '') + ' ' + (h.city_ar || '') + ' ' + (h.area_ar || '')).toLowerCase())}">
       <td class="strong">${esc(h.name_ar)}</td>
       <td>${esc(h.area_ar || '')} · ${esc(h.city_ar || '')}</td>
-      <td class="num">${h.stars || '—'}</td>
+      <td class="num">${h.stars ? nf.format(h.stars) + ' ★' : '<span class="tiny muted">غير مصنّف</span>'}</td>
       <td class="num">${nf.format(h.rooms || 0)}</td>
       <td class="num">${nf.format(h.rates || 0)}</td>
-      <td class="num strong">${h.from_price ? money(h.from_price, 'EGP') : '—'}</td>
+      <td class="num strong">${h.from_price_egp ? money(h.from_price_egp, 'ج.م') : (h.from_price ? money(h.from_price, 'ج.م') : '—')}</td>
       <td>${badge(h.is_published ? 'published' : 'draft')}</td>
       <td class="tiny muted">${esc(h.source_name || '')}</td></tr>`).join('');
     return head('كل الفنادق على المنصة', `${list.length} فندق`, 'عرض فقط — التعديل من حساب المورد أو الفندق')
@@ -928,8 +939,8 @@ const RENDER = {
       <td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="tiny muted">${esc(r.city_ar || '')}</td>
       <td class="num">${validity(r.valid_from, r.valid_to)}</td>
       <td class="num strong">${money(r.price_single, r.currency)}</td>
-      <td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td>
-      <td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td></tr>`).join('');
+      <td class="num">${r.price_double ? money(r.price_double, r.currency) : '<span class="tiny muted">= فردي</span>'}</td>
+      <td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '<span class="tiny muted">= مزدوج</span>'}</td></tr>`).join('');
     return head('كل الأسعار على المنصة', `${list.length} فترة سعرية — أحدث 400`, 'عرض فقط')
       + panel('فترات الأسعار', list.length, filterInput('tbl-owner-rates', 'ابحث بالفندق أو الغرفة أو المدينة') + '<span class="filter-note tiny muted"></span>'
         + (rows ? `<div class="scroll"><table id="tbl-owner-rates"><thead><tr><th>الفندق</th><th>الغرفة</th><th>المدينة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا أسعار بعد', 'أضف فترة سعرية لكل غرفة عشان تظهر في الكتالوج.', 'tag')));
@@ -945,9 +956,13 @@ const RENDER = {
   },
 
   supRooms(d) {
-    const rows = (d.rooms || []).map((r) => `<tr><td class="strong">${esc(r.hotel)}</td><td>${esc(r.name_ar)}</td><td class="tiny muted" dir="ltr">${esc(r.name_en || '')}</td><td class="num">${r.capacity || '—'}</td><td class="num">${r.size_sqm || '—'}</td><td>${esc(r.view_ar || '')}</td></tr>`).join('');
+    const NA = '<span class="tiny muted">غير محدد</span>';
+    const rows = (d.rooms || []).map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.name_ar || '') + ' ' + (r.name_en || '')).toLowerCase())}"><td class="strong">${esc(r.hotel)}</td><td>${esc(r.name_ar)} <span class="tiny muted" style="direction:ltr">#${r.id}</span></td><td class="tiny muted" dir="ltr">${esc(r.name_en || '')}</td><td class="num">${r.capacity ? nf.format(r.capacity) + ' ضيوف' : NA}</td><td class="num">${r.size_sqm ? nf.format(r.size_sqm) + ' م²' : NA}</td><td>${r.view_ar ? esc(r.view_ar) : NA}</td></tr>`).join('');
+    const gaps = (d.rooms || []).filter((r) => !r.capacity || !r.size_sqm || !r.view_ar).length;
+    const note = gaps ? `<div class="tiny muted" style="margin:0 0 10px">${gaps} غرفة من ${(d.rooms || []).length} بياناتها ناقصة في المصدر (السعة أو المساحة أو الإطلالة). الأسماء المتشابهة مميزة بكود الغرفة.</div>` : '';
     return head('الغرف', `${(d.rooms || []).length} غرفة`, '')
-      + panel('الغرف', (d.rooms || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الغرفة</th><th>بالإنجليزية</th><th>السعة</th><th>المساحة</th><th>الإطلالة</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد غرف', ''));
+      + panel('الغرف', (d.rooms || []).length, note + filterInput('tbl-sup-rooms', 'ابحث بالفندق أو الغرفة') + '<span class="filter-note tiny muted"></span>'
+        + (rows ? `<div class="scroll"><table id="tbl-sup-rooms"><thead><tr><th>الفندق</th><th>الغرفة</th><th>بالإنجليزية</th><th>السعة</th><th>المساحة</th><th>الإطلالة</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد غرف', '')));
   },
 
   conflicts(d) {
@@ -970,7 +985,7 @@ const RENDER = {
   },
 
   supRates(d) {
-    const rows = (d.rates || []).map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.room || '') + ' ' + (r.valid_from || '') + ' ' + (r.valid_to || '') + ' ' + (r.currency || '')).toLowerCase())}"><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num" style="font-variant-numeric:tabular-nums">${validity(r.valid_from, r.valid_to)}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td>${r.valid_to && r.valid_to < new Date().toISOString().slice(0,10) ? badge('expired') : badge('active')}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
+    const rows = (d.rates || []).map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.room || '') + ' ' + (r.valid_from || '') + ' ' + (r.valid_to || '') + ' ' + (r.currency || '')).toLowerCase())}"><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num" style="font-variant-numeric:tabular-nums">${validity(r.valid_from, r.valid_to)}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td>${r.valid_to && r.valid_to < new Date().toISOString().slice(0,10) ? badge('expired') : badge('active')}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '<span class="tiny muted">= فردي</span>'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '<span class="tiny muted">= مزدوج</span>'}</td>
       <td><button class="btn" data-act="sup-rate" data-room="${r.room_id}" data-from="${esc(r.valid_from)}" data-to="${esc(r.valid_to || '')}" data-s="${r.price_single || ''}" data-d="${r.price_double || ''}" data-t="${r.price_triple || ''}" data-cur="${esc(r.currency || 'EGP')}">تعديل</button></td></tr>`).join('');
     return head('الأسعار', `${(d.rates || []).length} فترة سعرية — بنعرض أحدث 500`, 'اضغط «تعديل» لتغيير سعر الفترة — بيتزامن مع الموقع فورًا')
       + panel('فترات الأسعار', (d.rates || []).length, filterInput('tbl-rates', 'ابحث بالفندق أو الغرفة أو التاريخ') + '<span class="filter-note tiny muted"></span>' + (rows ? `<div class="scroll"><table id="tbl-rates"><thead><tr><th>الفندق</th><th>الغرفة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا أسعار بعد', 'أضف فترة سعرية لكل غرفة عشان تظهر في الكتالوج.', 'tag')));
