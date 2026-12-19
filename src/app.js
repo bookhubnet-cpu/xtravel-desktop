@@ -381,6 +381,33 @@ const ACTIONS = {
       await afterWrite(res);
     }, 'حفظ السعر');
   },
+  'sup-rate': (el) => {
+    openModal('تعديل سعر الفترة', [
+      { name: 'valid_from', label: 'من تاريخ', type: 'date', value: el.dataset.from, required: true },
+      { name: 'valid_to', label: 'إلى تاريخ', type: 'date', value: el.dataset.to, required: true },
+      { name: 'price_single', label: 'سعر الفردي', type: 'number', value: el.dataset.s, required: true },
+      { name: 'price_double', label: 'سعر المزدوج', type: 'number', value: el.dataset.d },
+      { name: 'price_triple', label: 'سعر الثلاثي', type: 'number', value: el.dataset.t },
+      { name: 'currency', label: 'العملة', type: 'select', value: el.dataset.cur, options: [{ value: 'EGP', label: 'ج.م' }, { value: 'USD', label: 'دولار' }, { value: 'EUR', label: 'يورو' }, { value: 'SAR', label: 'ر.س' }], full: true }
+    ], async (v) => {
+      const res = await send('r=supplier/rate/set', {
+        room_id: Number(el.dataset.room), valid_from: v.valid_from, valid_to: v.valid_to,
+        price_single: Number(v.price_single), price_double: Number(v.price_double || v.price_single),
+        price_triple: Number(v.price_triple || v.price_double || v.price_single), currency: v.currency
+      }, 'تعديل سعر المورد');
+      await afterWrite(res);
+    }, 'حفظ السعر');
+  },
+  'sup-hotel': (el) => {
+    const avail = S.supAvail && S.supAvail.length ? S.supAvail : ['متاح'];
+    openModal('التوفر والنشر', [
+      { name: 'availability', label: 'حالة التوفر', type: 'select', value: el.dataset.avail, options: avail.map((a) => ({ value: a, label: a })), full: true },
+      { name: 'is_published', label: 'النشر على الموقع', type: 'select', value: el.dataset.pub, options: [{ value: '1', label: 'منشور' }, { value: '0', label: 'غير منشور' }], full: true }
+    ], async (v) => {
+      const res = await send('r=supplier/hotel/status', { hotel_id: Number(el.dataset.id), availability: v.availability, is_published: Number(v.is_published) }, 'تحديث الفندق');
+      await afterWrite(res);
+    }, 'حفظ');
+  },
   block: () => {
     api('r=hotel/availability').then((d) => {
       const units = d.units || [];
@@ -623,9 +650,12 @@ const RENDER = {
   },
 
   supHotels(d) {
-    const rows = (d.hotels || []).map((h) => `<tr><td class="strong">${esc(h.name_ar)}</td><td class="tiny muted" dir="ltr">${esc(h.name_en || '')}</td><td>${esc(h.area_ar || '')} · ${esc(h.city_ar || '')}</td><td class="num">${h.rooms}</td><td class="num strong">${h.min_price ? money(h.min_price, h.currency) : '—'}</td><td>${badge(h.is_published ? 'published' : 'draft')}</td><td class="tiny muted">${dt(h.updated_at)}</td></tr>`).join('');
+    const rows = (d.hotels || []).map((h) => `<tr><td class="strong">${esc(h.name_ar)}</td><td class="tiny muted" dir="ltr">${esc(h.name_en || '')}</td><td>${esc(h.area_ar || '')} · ${esc(h.city_ar || '')}</td><td class="num">${h.rooms}</td><td class="num strong">${h.min_price ? money(h.min_price, h.currency) : '—'}</td><td>${badge(h.is_published ? 'published' : 'draft')}</td><td class="tiny muted">${dt(h.updated_at)}</td>
+      <td><button class="btn" data-act="sup-hotel" data-id="${h.id}" data-avail="${esc(h.availability || '')}" data-pub="${h.is_published ? 1 : 0}">التوفر والنشر</button></td></tr>`).join('');
+    const avail = [...new Set((d.hotels || []).map((h) => h.availability).filter(Boolean))];
+    S.supAvail = avail;
     return head('الفنادق الموردة', `${(d.hotels || []).length} فندق`, '')
-      + panel('الفنادق', (d.hotels || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الاسم بالإنجليزية</th><th>المنطقة</th><th>غرف</th><th>أقل سعر</th><th>النشر</th><th>آخر تحديث</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد فنادق', ''));
+      + panel('الفنادق', (d.hotels || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الاسم بالإنجليزية</th><th>المنطقة</th><th>غرف</th><th>أقل سعر</th><th>النشر</th><th>آخر تحديث</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد فنادق', ''));
   },
 
   supRooms(d) {
@@ -635,9 +665,10 @@ const RENDER = {
   },
 
   supRates(d) {
-    const rows = (d.rates || []).map((r) => `<tr><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num">${range(r.valid_from, r.valid_to)}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td></tr>`).join('');
-    return head('الأسعار', `${(d.rates || []).length} فترة سعرية (أحدث ٥٠٠)`, '')
-      + panel('فترات الأسعار', (d.rates || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الغرفة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد أسعار', ''));
+    const rows = (d.rates || []).map((r) => `<tr><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num">${range(r.valid_from, r.valid_to)}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
+      <td><button class="btn" data-act="sup-rate" data-room="${r.room_id}" data-from="${esc(r.valid_from)}" data-to="${esc(r.valid_to || '')}" data-s="${r.price_single || 0}" data-d="${r.price_double || 0}" data-t="${r.price_triple || 0}" data-cur="${esc(r.currency || 'EGP')}">تعديل</button></td></tr>`).join('');
+    return head('الأسعار', `${(d.rates || []).length} فترة سعرية (أحدث ٥٠٠)`, 'اضغط «تعديل» لتغيير سعر الفترة — بيتزامن مع الموقع فورًا')
+      + panel('فترات الأسعار', (d.rates || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الغرفة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد أسعار', ''));
   }
 };
 
