@@ -65,4 +65,38 @@ async function call({ params = '', method = 'GET', body = null, token = null, ba
   return { status: res.status, data };
 }
 
-module.exports = { call, DEFAULT_BASE };
+
+async function fetchBinary(urlStr, token) {
+  const host = new URL(urlStr).hostname;
+  const jar = cookieJar.get(host);
+  let cookie = jar && Date.now() - jar.at < 6 * 3600 * 1000 ? jar.cookie : null;
+  const withCookie = (c) => urlStr + (urlStr.includes('?') ? '&' : '?') + 'i=1' + (c ? '&c=' + c.slice(0, 8) : '');
+  let res = await rawBinary(withCookie(cookie), token, cookie);
+  if (res.status === 200 && res.text && res.text.includes('toNumbers')) {
+    const c = solveChallenge(res.text);
+    if (c) { cookieJar.set(host, { cookie: c, at: Date.now() }); res = await rawBinary(withCookie(c), token, c); }
+  }
+  return res;
+}
+
+function rawBinary(urlStr, token, cookie) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const headers = { 'User-Agent': 'XTravelDesktop/1.0 (Windows)', 'Accept': 'image/*' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    if (cookie) headers['Cookie'] = '__test=' + cookie;
+    const req = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'GET', headers, timeout: 20000 }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const buf = Buffer.concat(chunks);
+        resolve({ status: res.statusCode, contentType: String(res.headers['content-type'] || ''), body: buf, text: buf.toString('utf8').slice(0, 400) });
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+module.exports = { call, fetchBinary, DEFAULT_BASE };

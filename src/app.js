@@ -14,7 +14,8 @@ const writeFail = (q) => localStorage.setItem(QFAIL, JSON.stringify(q));
 
 function enqueue(params, body, label) {
   const op = { id: uid(), params, body: { ...body }, label, at: Date.now() };
-  const q = readQ(); q.push(op); writeQ(q);
+  const q = readQ(); q.push(op);
+  try { writeQ(q); } catch (e) { toast('المساحة المحلية اتملّت — امسح الصور المرفوضة من شاشة التعارضات', true); throw e; }
   return op;
 }
 
@@ -340,7 +341,45 @@ async function afterWrite(res) {
   else if (res && res.ok && res.queued) { closeModal(); }
 }
 
+async function compressImage(file, max, q) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    const url = cv.toDataURL('image/jpeg', q);
+    return { b64: url.split(',')[1], w, h };
+  } catch (e) { return null; }
+}
+
+async function openPhotos(bookingId, ref) {
+  let list = [];
+  try { const r = await api('r=media/list&entity=booking&entity_id=' + encodeURIComponent(bookingId)); list = (r && r.media) || []; } catch (e) { list = []; }
+  openModal('صور الحجز ' + ref, [{ name: 'photo', label: 'إضافة صورة (JPG / PNG / WebP)', type: 'file' }], async (v) => {
+    const file = v.photo;
+    if (!file || !file.size) { toast('اختار صورة الأول', true); return; }
+    const c = await compressImage(file, 1400, 0.8);
+    if (!c) { toast('مش قادر أقرا الصورة دي', true); return; }
+    const res = await send('r=media/upload', { entity: 'booking', entity_id: String(bookingId), filename: file.name || 'photo.jpg', data_b64: c.b64 }, 'رفع صورة');
+    if (res.ok) { closeModal(); await openPhotos(bookingId, ref); }
+  }, 'ارفع الصورة');
+  const body = document.getElementById('modalBody');
+  const thumbs = [];
+  for (const m of list.slice(0, 8)) {
+    const got = await window.xt.media(m.url, S.token);
+    if (!got || !got.ok) continue;
+    thumbs.push(`<figure style="margin:0;text-align:center"><img src="${got.dataUrl}" style="width:118px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0"><figcaption class="tiny muted">${m.width || '?'}×${m.height || '?'} · ${Math.round((m.bytes || 0) / 1024)} ك.ب</figcaption></figure>`);
+  }
+  body.insertAdjacentHTML('afterbegin', thumbs.length
+    ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px">${thumbs.join('')}</div>`
+    : `<p class="tiny muted" style="margin:0 0 14px">مفيش صور للحجز ده لسه — أول صورة ترفعها بتتحفظ على السيرفر وبتظهر هنا.</p>`);
+}
+
 const ACTIONS = {
+  photos: async (el) => { await openPhotos(el.dataset.id, el.dataset.ref || el.dataset.id); },
   'booking-new': () => {
     if (S.role === 'hotel') {
       api('r=hotel/rooms').then((d) => {
@@ -596,7 +635,8 @@ const RENDER = {
       <td class="num">${range(b.check_in, b.check_out)}</td>
       <td class="num">${b.guests || 0}</td>
       <td class="num strong">${money(b.gross_amount, 'ج.م')}</td>
-      <td>${badge(b.status)}</td></tr>`).join('');
+      <td>${badge(b.status)}</td>
+      <td><button class="btn" data-act="photos" data-id="${b.id}" data-ref="${esc(b.reference)}">صور</button></td></tr>`).join('');
     const tools = `<div class="panel-tools"><button class="btn btn-primary" data-act="booking-new">+ حجز جديد</button><span class="muted tiny">أي حجز بيتسجل هنا يظهر على الموقع فورًا</span></div>`;
     return head('الحجوزات', `${(d.bookings || []).length} حجز`, d.today ? 'اليوم ' + dt(d.today) : '')
       + panel('كل الحجوزات', (d.bookings || []).length, tools + (rows ? `<div class="scroll"><table><thead><tr><th>المرجع</th><th>الوحدة</th><th>العميل</th><th>الإقامة</th><th>أفراد</th><th>الإجمالي</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد حجوزات', 'أول حجز يتعمل هيظهر هنا فورًا.')));

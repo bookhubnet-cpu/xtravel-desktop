@@ -63,6 +63,18 @@ ipcMain.handle('api:call', async (_e, req) => {
 ipcMain.handle('session:get', () => readSession());
 ipcMain.handle('session:set', (_e, data) => writeSession(data));
 ipcMain.handle('session:clear', () => { clearSession(); return true; });
+ipcMain.handle('media:get', async (_e, req) => {
+  try {
+    const site = new URL(API_BASE).origin;
+    const url = String(req && req.url ? req.url : '');
+    if (!url.startsWith('/media.php')) return { ok: false, error: 'bad_url' };
+    const res = await net.fetchBinary(site + url, req && req.token ? req.token : null);
+    if (res.status !== 200 || !/^image\//.test(res.contentType)) return { ok: false, error: 'status_' + res.status };
+    return { ok: true, dataUrl: 'data:' + res.contentType + ';base64,' + res.body.toString('base64') };
+  } catch (e) {
+    return { ok: false, error: 'network' };
+  }
+});
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), api: API_BASE, platform: process.platform, electron: process.versions.electron }));
 ipcMain.handle('update:check', async () => {
   const res = await updater.check(app.getVersion());
