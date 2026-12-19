@@ -1,9 +1,9 @@
 {
-  "version": "1.0.8",
-  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.8/XTravel-Setup-1.0.8.exe",
-  "sha256": "e8d84ffa4fb9d81c93eb1d6a622990f112232d2b5e68e915bbf1c806e6ff54a0",
-  "size": 74429797,
+  "version": "1.0.9",
+  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.9/XTravel-Setup-1.0.9.exe",
+  "sha256": "d94a42008a21a12513393567bbc7914f03c24dd66eec0aa1e4c2cc08636e698a",
+  "size": 74428581,
   "min_version": "1.0.0",
-  "notes": "XTravel desktop 1.0.8 — واجهة أنقى: أيقونات موحّدة، حالات ملوّنة لكل حجز، جداول أكثف، رسوم بيانية للإشغال، وتوزيع الحجوزات.",
-  "released_at": "2026-12-19T23:30:00Z"
+  "notes": "XTravel desktop 1.0.9 — واجهة أنقى: أيقونات موحّدة، حالات ملوّنة، جداول أكثف، رسوم بيانية، وبنود الفوليو بالعربي.",
+  "released_at": "2026-12-19T23:45:00Z"
 }
