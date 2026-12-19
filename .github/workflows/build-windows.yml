@@ -2,6 +2,9 @@ name: build-windows
 
 # Builds the Windows portable build and the setup installer, then publishes a
 # release the app's in-app updater reads (updates/win/latest.json on the site).
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -46,3 +49,12 @@ jobs:
             dist/*.zip
             dist/SHA256SUMS.txt
             dist/latest.json
+      - name: Publish release assets
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/SHA256SUMS.txt
+            dist/latest.json
+          fail_on_unmatched_files: false
