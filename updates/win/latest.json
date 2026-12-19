@@ -1,9 +1,9 @@
 {
-  "version": "1.0.5",
-  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.5/XTravel-Setup-1.0.5.exe",
-  "sha256": "4b6ada8ff885d43c5bc508fc0dd6cebd81775dce604e283bd0050b144c7b4356",
-  "size": 283033395,
+  "version": "1.0.6",
+  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.6/XTravel-Setup-1.0.6.exe",
+  "sha256": "68be2588c3ec80a80783834a959439b6cec028b4a7c48e1d9ba9bb9c31918c38",
+  "size": 74425017,
   "min_version": "1.0.0",
-  "notes": "XTravel desktop 1.0.5",
-  "released_at": "2026-12-19T21:35:00Z"
+  "notes": "XTravel desktop 1.0.6",
+  "released_at": "2026-12-20T00:46:00Z"
 }
