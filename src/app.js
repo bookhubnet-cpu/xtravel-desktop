@@ -85,7 +85,7 @@ function toast(msg, bad) {
   toast._t = setTimeout(() => { t.className = 'toast'; }, 4000);
 }
 
-const ROLE_LABEL = { hotel: 'فندق', agent: 'وكيل', supplier: 'مورد', platform: 'مراجعة المنصة' };
+const ROLE_LABEL = { hotel: 'فندق', agent: 'وكيل', supplier: 'مورد', platform: 'مراجعة المنصة', owner: 'المالك' };
 
 const NAV = {
   hotel: [
@@ -114,6 +114,17 @@ const NAV = {
     { group: 'المنصة', items: [
       { id: 'overview', label: 'نظرة عامة', ic: '▦' },
       { id: 'accounts', label: 'مراجعة الحسابات', ic: '☑' }
+    ]}
+  ],
+  owner: [
+    { group: 'إدارة المنصة', items: [
+      { id: 'overview', label: 'نظرة عامة', ic: '▦' },
+      { id: 'hotels', label: 'الفنادق', ic: '▤' },
+      { id: 'rates', label: 'الأسعار', ic: '◈' },
+      { id: 'bookings', label: 'الحجوزات', ic: '▣' }
+    ]},
+    { group: 'الإدارة', items: [
+      { id: 'accounts', label: 'الحسابات والمراجعة', ic: '☑' }
     ]}
   ],
   supplier: [
@@ -306,19 +317,19 @@ async function openView(view) {
 }
 
 const LOADERS = {
-  overview: async () => ({ kind: S.role === 'platform' ? 'platformOverview' : 'overview', data: await api('r=' + S.role + '/overview') }),
+  overview: async () => ({ kind: S.role === 'platform' ? 'platformOverview' : (S.role === 'owner' ? 'ownerOverview' : 'overview'), data: await api('r=' + S.role + '/overview') }),
   rooms: async () => (S.role === 'hotel' ? { kind: 'hotelRooms', data: await api('r=hotel/rooms') } : { kind: 'supRooms', data: await api('r=supplier/rooms') }),
-  rates: async () => (S.role === 'hotel' ? { kind: 'hotelRates', data: await api('r=hotel/rates') } : { kind: 'supRates', data: await api('r=supplier/rates') }),
+  rates: async () => (S.role === 'owner' ? { kind: 'ownerRates', data: await api('r=owner/rates') } : (S.role === 'hotel' ? { kind: 'hotelRates', data: await api('r=hotel/rates') } : { kind: 'supRates', data: await api('r=supplier/rates') })),
   availability: async () => ({ kind: 'availability', data: await api('r=hotel/availability') }),
-  bookings: async () => (S.role === 'hotel' ? { kind: 'bookings', data: await api('r=hotel/bookings') } : { kind: 'bookings', data: await api('r=agent/bookings') }),
+  bookings: async () => (S.role === 'owner' ? { kind: 'bookings', data: await api('r=owner/bookings') } : (S.role === 'hotel' ? { kind: 'bookings', data: await api('r=hotel/bookings') } : { kind: 'bookings', data: await api('r=agent/bookings') })),
   front: async () => ({ kind: 'front', data: { arrivals: await api('r=hotel/bookings&filter=arrivals'), departures: await api('r=hotel/bookings&filter=departures') } }),
   invoices: async () => ({ kind: 'invoices', data: await api('r=hotel/invoices') }),
   occupancy: async () => ({ kind: 'occupancy', data: await api('r=hotel/occupancy') }),
   customers: async () => ({ kind: 'customers', data: await api('r=agent/customers') }),
   commissions: async () => ({ kind: 'commissions', data: await api('r=agent/commissions') }),
   catalog: async () => ({ kind: 'catalog', data: await api('r=agent/catalog') }),
-  hotels: async () => ({ kind: 'supHotels', data: await api('r=supplier/hotels') }),
-  accounts: async () => ({ kind: 'accounts', data: await api('r=platform/accounts' + (window.__acctFilter ? '&filter=' + window.__acctFilter : '')) }),
+  hotels: async () => (S.role === 'owner' ? { kind: 'ownerHotels', data: await api('r=owner/hotels') } : { kind: 'supHotels', data: await api('r=supplier/hotels') }),
+  accounts: async () => ({ kind: 'accounts', data: await api('r=' + (S.role === 'owner' ? 'owner' : 'platform') + '/accounts' + (window.__acctFilter ? '&filter=' + window.__acctFilter : '')) }),
   conflicts: async () => ({ kind: 'conflicts', data: { fails: readFail(), queued: readQ() } })
 };
 
@@ -782,12 +793,61 @@ const RENDER = {
         <td class="tiny muted">${dt(a.created_at)}</td>
         <td>${state}</td>
         <td><div class="row-actions">
-          ${a.status !== 'disabled' && a.email_verified_at ? `<button class="btn" data-act="review" data-id="${a.id}" data-do="approve">اعتماد</button>` : ''}
-          ${a.status !== 'disabled' ? `<button class="btn btn-danger" data-act="review" data-id="${a.id}" data-do="suspend">إيقاف</button>` : ''}
+          ${(a.role === 'platform' || a.role === 'owner') ? '<span class="tiny muted">حساب منصة</span>' : ''}
+          ${a.role !== 'platform' && a.role !== 'owner' && a.status !== 'disabled' && a.email_verified_at ? `<button class="btn" data-act="review" data-id="${a.id}" data-do="approve">اعتماد</button>` : ''}
+          ${a.role !== 'platform' && a.role !== 'owner' && a.status !== 'disabled' ? `<button class="btn btn-danger" data-act="review" data-id="${a.id}" data-do="suspend">إيقاف</button>` : ''}
         </div></td></tr>`;
     }).join('');
     return head('مراجعة الحسابات', `${list.length} حساب`, '')
       + panel('الحسابات', list.length, rows ? `<div class="scroll"><table><thead><tr><th>المنشأة</th><th>الدور</th><th>البريد</th><th>الموبايل</th><th>تاريخ التسجيل</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد حسابات', 'أي تسجيل جديد هيظهر هنا.'));
+  },
+
+  ownerOverview(d) {
+    const rows = (d.recent || []).map((b) => `<tr><td class="strong num" style="direction:ltr;text-align:right">${esc(b.reference)}</td>
+      <td class="item">${esc(b.item_title || '')}</td><td>${esc(b.customer_name || '')}</td>
+      <td class="tiny muted" dir="ltr">${esc(b.check_in || '')} → ${esc(b.check_out || '')}</td>
+      <td>${badge(b.status)}</td><td class="num strong">${money(b.gross_amount, 'EGP')}</td></tr>`).join('');
+    const byRole = (d.by_role || []).map((r) => `<tr><td class="strong">${esc(ROLE_LABEL[r.role] || r.role)}</td>
+      <td class="num">${nf.format(r.c || 0)}</td><td class="num">${nf.format(r.active || 0)}</td></tr>`).join('');
+    return head('لوحة المالك — المنصة كاملة', 'كل الفنادق والوكلاء والموردين في شاشة واحدة', 'مباشر من الخادم')
+      + `<div class="cards">
+        ${card('الفنادق', nf.format(d.hotels || 0), `${nf.format(d.published || 0)} منشور`, true)}
+        ${card('الغرف', nf.format(d.rooms || 0), 'أنواع غرف مسجلة')}
+        ${card('فترات الأسعار', nf.format(d.rates || 0), 'عبر كل الفنادق')}
+        ${card('الحجوزات', nf.format(d.bookings || 0), `${nf.format(d.pending || 0)} في الانتظار`)}
+        ${card('إجمالي المبيعات', money(d.gross, d.currency || 'EGP'), 'بدون الملغى')}
+      </div>`
+      + panel('الحسابات حسب الدور', (d.by_role || []).length, byRole ? `<div class="scroll"><table><thead><tr><th>الدور</th><th>العدد</th><th>المفعّل</th></tr></thead><tbody>${byRole}</tbody></table></div>` : empty('لا توجد حسابات', ''))
+      + panel('أحدث الحجوزات على المنصة', (d.recent || []).length, rows ? `<div class="scroll"><table><thead><tr><th>المرجع</th><th>الوحدة</th><th>العميل</th><th>الفترة</th><th>الحالة</th><th>القيمة</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد حجوزات', ''));
+  },
+
+  ownerHotels(d) {
+    const list = d.hotels || [];
+    const rows = list.map((h) => `<tr data-search="${esc(((h.name_ar || '') + ' ' + (h.city_ar || '') + ' ' + (h.area_ar || '')).toLowerCase())}">
+      <td class="strong">${esc(h.name_ar)}</td>
+      <td>${esc(h.area_ar || '')} · ${esc(h.city_ar || '')}</td>
+      <td class="num">${h.stars || '—'}</td>
+      <td class="num">${nf.format(h.rooms || 0)}</td>
+      <td class="num">${nf.format(h.rates || 0)}</td>
+      <td class="num strong">${h.from_price ? money(h.from_price, 'EGP') : '—'}</td>
+      <td>${badge(h.is_published ? 'published' : 'draft')}</td>
+      <td class="tiny muted">${esc(h.source_name || '')}</td></tr>`).join('');
+    return head('كل الفنادق على المنصة', `${list.length} فندق`, 'عرض فقط — التعديل من حساب المورد أو الفندق')
+      + panel('الفنادق', list.length, filterInput('tbl-owner-hotels', 'ابحث باسم الفندق أو المدينة') + '<span class="filter-note tiny muted"></span>'
+        + (rows ? `<div class="scroll"><table id="tbl-owner-hotels"><thead><tr><th>الفندق</th><th>المنطقة</th><th>النجوم</th><th>غرف</th><th>فترات سعر</th><th>من سعر</th><th>النشر</th><th>المصدر</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد فنادق', '')));
+  },
+
+  ownerRates(d) {
+    const list = d.rates || [];
+    const rows = list.map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.room || '') + ' ' + (r.city_ar || '')).toLowerCase())}">
+      <td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="tiny muted">${esc(r.city_ar || '')}</td>
+      <td class="num" dir="ltr">${esc(r.valid_from || '—')} → ${esc(r.valid_to || '—')}</td>
+      <td class="num strong">${money(r.price_single, r.currency)}</td>
+      <td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td>
+      <td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td></tr>`).join('');
+    return head('كل الأسعار على المنصة', `${list.length} فترة سعرية — أحدث 400`, 'عرض فقط')
+      + panel('فترات الأسعار', list.length, filterInput('tbl-owner-rates', 'ابحث بالفندق أو الغرفة أو المدينة') + '<span class="filter-note tiny muted"></span>'
+        + (rows ? `<div class="scroll"><table id="tbl-owner-rates"><thead><tr><th>الفندق</th><th>الغرفة</th><th>المدينة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد أسعار', '')));
   },
 
   supHotels(d) {
