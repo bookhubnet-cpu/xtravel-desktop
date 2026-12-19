@@ -324,7 +324,7 @@ function openModal(title, fields, onSubmit, submitLabel) {
     if (f.type === 'select') {
       return `<label class="field ${f.full ? 'full' : ''}"><span>${esc(f.label)}</span><select name="${esc(f.name)}">${(f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(f.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
     }
-    return `<label class="field ${f.full ? 'full' : ''}"><span>${esc(f.label)}</span><input name="${esc(f.name)}" type="${f.type || 'text'}" value="${esc(f.value || '')}" ${f.dir ? `dir="${f.dir}"` : ''} ${f.required ? 'required' : ''} ${f.min ? `min="${f.min}"` : ''}></label>`;
+    return `<label class="field ${f.full ? 'full' : ''}"><span>${esc(f.label)}</span><input name="${esc(f.name)}" type="${f.type || 'text'}" value="${esc(f.value === 0 ? '' : (f.value || ''))}" ${f.dir ? `dir="${f.dir}"` : ''} ${f.required ? 'required' : ''} ${f.min ? `min="${f.min}"` : ''}>${f.hint ? `<small class="muted tiny">${esc(f.hint)}</small>` : ''}</label>`;
   }).join('');
   $('modalSave').textContent = submitLabel || 'حفظ';
   modalSubmit = onSubmit;
@@ -383,17 +383,31 @@ const ACTIONS = {
   },
   'sup-rate': (el) => {
     openModal('تعديل سعر الفترة', [
-      { name: 'valid_from', label: 'من تاريخ', type: 'date', value: el.dataset.from, required: true },
-      { name: 'valid_to', label: 'إلى تاريخ', type: 'date', value: el.dataset.to, required: true },
+      { name: 'valid_from', label: 'من تاريخ', type: 'text', dir: 'ltr', value: el.dataset.from, required: true, hint: 'الصيغة: YYYY-MM-DD — مثال 2027-12-26' },
+      { name: 'valid_to', label: 'إلى تاريخ', type: 'text', dir: 'ltr', value: el.dataset.to, required: true, hint: 'الصيغة: YYYY-MM-DD — مثال 2028-01-04' },
       { name: 'price_single', label: 'سعر الفردي', type: 'number', value: el.dataset.s, required: true },
-      { name: 'price_double', label: 'سعر المزدوج', type: 'number', value: el.dataset.d },
-      { name: 'price_triple', label: 'سعر الثلاثي', type: 'number', value: el.dataset.t },
+      { name: 'price_double', label: 'سعر المزدوج', type: 'number', value: el.dataset.d, hint: 'سيبه فاضي = نفس سعر الفردي' },
+      { name: 'price_triple', label: 'سعر الثلاثي', type: 'number', value: el.dataset.t, hint: 'سيبه فاضي = نفس سعر المزدوج' },
       { name: 'currency', label: 'العملة', type: 'select', value: el.dataset.cur, options: [{ value: 'EGP', label: 'ج.م' }, { value: 'USD', label: 'دولار' }, { value: 'EUR', label: 'يورو' }, { value: 'SAR', label: 'ر.س' }], full: true }
     ], async (v) => {
+      const iso = /^\d{4}-\d{2}-\d{2}$/;
+      if (!iso.test(String(v.valid_from || '').trim()) || !iso.test(String(v.valid_to || '').trim())) {
+        toast('التواريخ بالصيغة YYYY-MM-DD (مثال 2027-12-26)', true); return;
+      }
+      if (String(v.valid_to) < String(v.valid_from)) { toast('تاريخ النهاية قبل البداية', true); return; }
+      const single = Number(v.price_single);
+      if (!(single > 0)) { toast('سعر الفردي لازم يكون أكبر من صفر', true); return; }
+      const pick = (raw, fallback) => {
+        const t = String(raw == null ? '' : raw).trim();
+        if (t === '') return fallback;
+        const n = Number(t);
+        return n > 0 ? n : fallback;
+      };
+      const dbl = pick(v.price_double, single);
+      const trp = pick(v.price_triple, dbl);
       const res = await send('r=supplier/rate/set', {
         room_id: Number(el.dataset.room), valid_from: v.valid_from, valid_to: v.valid_to,
-        price_single: Number(v.price_single), price_double: Number(v.price_double || v.price_single),
-        price_triple: Number(v.price_triple || v.price_double || v.price_single), currency: v.currency
+        price_single: single, price_double: dbl, price_triple: trp, currency: v.currency
       }, 'تعديل سعر المورد');
       await afterWrite(res);
     }, 'حفظ السعر');
@@ -665,9 +679,9 @@ const RENDER = {
   },
 
   supRates(d) {
-    const rows = (d.rates || []).map((r) => `<tr><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num">${range(r.valid_from, r.valid_to)}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
-      <td><button class="btn" data-act="sup-rate" data-room="${r.room_id}" data-from="${esc(r.valid_from)}" data-to="${esc(r.valid_to || '')}" data-s="${r.price_single || 0}" data-d="${r.price_double || 0}" data-t="${r.price_triple || 0}" data-cur="${esc(r.currency || 'EGP')}">تعديل</button></td></tr>`).join('');
-    return head('الأسعار', `${(d.rates || []).length} فترة سعرية (أحدث ٥٠٠)`, 'اضغط «تعديل» لتغيير سعر الفترة — بيتزامن مع الموقع فورًا')
+    const rows = (d.rates || []).map((r) => `<tr><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num" dir="ltr" style="font-variant-numeric:tabular-nums">${esc(r.valid_from || '—')} → ${esc(r.valid_to || '—')}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
+      <td><button class="btn" data-act="sup-rate" data-room="${r.room_id}" data-from="${esc(r.valid_from)}" data-to="${esc(r.valid_to || '')}" data-s="${r.price_single || ''}" data-d="${r.price_double || ''}" data-t="${r.price_triple || ''}" data-cur="${esc(r.currency || 'EGP')}">تعديل</button></td></tr>`).join('');
+    return head('الأسعار', `${(d.rates || []).length} فترة سعرية — بنعرض أحدث 500`, 'اضغط «تعديل» لتغيير سعر الفترة — بيتزامن مع الموقع فورًا')
       + panel('فترات الأسعار', (d.rates || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الغرفة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد أسعار', ''));
   }
 };
