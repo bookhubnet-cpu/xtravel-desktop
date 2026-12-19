@@ -86,8 +86,31 @@ ipcMain.handle('update:download', async (_e, info) => {
 });
 ipcMain.handle('app:open-external', (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(String(url)); });
 
+/* Silent background update: check a few seconds after start, download and verify in the
+   background, then install when the user quits. No dialogs, no interruption. */
+let pendingInstaller = null;
+async function silentUpdate() {
+  try {
+    const info = await updater.check(app.getVersion());
+    if (!info || !info.update || !info.update.url) return;
+    if (process.env.XT_NO_AUTO_UPDATE) return;
+    const file = await updater.download(info.update);
+    pendingInstaller = file;
+    if (win && !win.isDestroyed()) win.webContents.send('update:ready', info.update);
+  } catch (e) { /* stay quiet: the manual update button still works */ }
+}
+app.on('before-quit', () => {
+  if (!pendingInstaller) return;
+  try {
+    const { spawn } = require('child_process');
+    spawn(pendingInstaller, [], { detached: true, stdio: 'ignore' }).unref();
+  } catch (e) { /* ignore */ }
+  pendingInstaller = null;
+});
+
 app.whenReady().then(async () => {
   createWindow();
+  setTimeout(() => { silentUpdate(); }, 8000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 
   // Headless capture used for visual verification during the build.

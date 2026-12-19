@@ -19,20 +19,32 @@ function enqueue(params, body, label) {
   return op;
 }
 
+const RLOG = 'xt.retry.log';
+const readLog = () => { try { return JSON.parse(localStorage.getItem(RLOG) || '[]'); } catch (e) { return []; } };
+function logRetry(entry) {
+  const log = readLog(); log.unshift({ ...entry, at: Date.now() }); localStorage.setItem(RLOG, JSON.stringify(log.slice(0, 30)));
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function flushQueue() {
   if (S.syncing) return;
   if (!readQ().length) return;
   S.syncing = true;
   try {
+    let attempt = 0;
     while (readQ().length) {
       const op = readQ()[0];
       const r = await window.xt.api({ params: op.params, method: 'POST', body: { ...op.body, client_op_id: op.id }, token: S.token });
-      if (r.status === 200) { writeQ(readQ().slice(1)); continue; }
+      if (r.status === 200) { writeQ(readQ().slice(1)); attempt = 0; continue; }
       if (r.status === 409 || r.status === 422 || r.status === 404) {
         const fails = readFail(); fails.push({ ...op, error: (r.data && r.data.message) || 'مرفوض' }); writeFail(fails);
-        writeQ(readQ().slice(1)); continue;
+        writeQ(readQ().slice(1)); attempt = 0; continue;
       }
       if (r.status === 401) { await logout(true); return; }
+      // 0 = network/timeout: retry a few times with backoff, then leave it queued for later.
+      attempt += 1;
+      logRetry({ label: op.label || op.params, attempt, status: r.status });
+      if (attempt <= 3) { await sleep(1200 * attempt); continue; }
       break;
     }
   } finally { S.syncing = false; }
@@ -116,6 +128,21 @@ const NAV = {
 };
 
 const $ = (id) => document.getElementById(id);
+const filterInput = (tableId, placeholder) => `<input class="filter-input" data-target="${tableId}" placeholder="${esc(placeholder)}" style="margin:0 0 10px;padding:9px 12px;border:1px solid #d8e0ee;border-radius:10px;font-family:inherit;font-size:13px;width:100%;max-width:340px">`;
+function applyFilter(input) {
+  const table = document.getElementById(input.dataset.target);
+  if (!table) return;
+  const q = String(input.value || '').trim().toLowerCase();
+  let shown = 0;
+  table.querySelectorAll('tbody tr').forEach((tr) => {
+    const hay = (tr.dataset.search || tr.textContent || '').toLowerCase();
+    const hit = !q || hay.indexOf(q) !== -1;
+    tr.style.display = hit ? '' : 'none';
+    if (hit) shown += 1;
+  });
+  const note = table.parentElement.querySelector('.filter-note');
+  if (note) note.textContent = q ? `${shown} نتيجة` : '';
+}
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = new Intl.NumberFormat('en-US');
 const CUR = { EGP: 'ج.م', USD: 'دولار', SAR: 'ر.س', EUR: 'يورو' };
@@ -355,6 +382,23 @@ async function compressImage(file, max, q) {
   } catch (e) { return null; }
 }
 
+const THUMBS = 'xt.thumbs';
+const readThumbs = () => { try { return JSON.parse(localStorage.getItem(THUMBS) || '{}'); } catch (e) { return {}; } };
+function writeThumbs(map) { try { localStorage.setItem(THUMBS, JSON.stringify(map)); } catch (e) {} }
+async function cachedThumb(m) {
+  if (!m || !m.url) return null;
+  const key = 'm' + m.id;
+  const cache = readThumbs();
+  const hit = cache[key];
+  const fresh = hit && Date.now() - hit.at < 7 * 864e5;
+  if (fresh) return hit.dataUrl;
+  const got = await window.xt.media(m.url, S.token);
+  if (!got || !got.ok) return fresh ? hit.dataUrl : null;
+  cache[key] = { dataUrl: got.dataUrl, at: Date.now() };
+  writeThumbs(cache);
+  return got.dataUrl;
+}
+
 async function hydratePhotos() {
   const cells = Array.from(document.querySelectorAll('.phcell')).slice(0, 20);
   for (const cell of cells) {
@@ -363,8 +407,8 @@ async function hydratePhotos() {
       const r = await api('r=media/list&entity=booking&entity_id=' + encodeURIComponent(bid));
       const list = (r && r.media) || [];
       if (!list.length) { cell.innerHTML = '<span class="tiny muted">—</span>'; continue; }
-      const got = await window.xt.media(list[0].url, S.token);
-      const img = got && got.ok ? `<img src="${got.dataUrl}" title="${list.length} صورة" style="width:56px;height:40px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;vertical-align:middle">` : '';
+      const got = await cachedThumb(list[0]);
+      const img = got ? `<img src="${got}" title="${list.length} صورة" style="width:56px;height:40px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;vertical-align:middle">` : '';
       cell.innerHTML = img + ` <span class="tiny muted">${list.length}</span>`;
     } catch (e) { cell.innerHTML = '<span class="tiny muted">—</span>'; }
   }
@@ -385,9 +429,9 @@ async function openPhotos(bookingId, ref) {
   const body = document.getElementById('modalBody');
   const thumbs = [];
   for (const m of list.slice(0, 8)) {
-    const got = await window.xt.media(m.url, S.token);
-    if (!got || !got.ok) continue;
-    thumbs.push(`<figure style="margin:0;text-align:center"><img src="${got.dataUrl}" style="width:118px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0"><figcaption class="tiny muted">${m.width || '?'}×${m.height || '?'} · ${Math.round((m.bytes || 0) / 1024)} ك.ب<br><button class="btn btn-danger" style="margin-top:4px;padding:3px 8px;font-size:11px" data-act="photo-del" data-id="${m.id}" data-bid="${bookingId}" data-ref="${esc(ref)}">مسح</button></figcaption></figure>`);
+    const dataUrl = await cachedThumb(m);
+    if (!dataUrl) continue;
+    thumbs.push(`<figure style="margin:0;text-align:center"><img src="${dataUrl}" style="width:118px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0"><figcaption class="tiny muted">${m.width || '?'}×${m.height || '?'} · ${Math.round((m.bytes || 0) / 1024)} ك.ب<br><button class="btn btn-danger" style="margin-top:4px;padding:3px 8px;font-size:11px" data-act="photo-del" data-id="${m.id}" data-bid="${bookingId}" data-ref="${esc(ref)}">مسح</button></figcaption></figure>`);
   }
   body.insertAdjacentHTML('afterbegin', thumbs.length
     ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px">${thumbs.join('')}</div>`
@@ -650,7 +694,7 @@ const RENDER = {
   },
 
   bookings(d) {
-    const rows = (d.bookings || []).map((b) => `<tr>
+    const rows = (d.bookings || []).map((b) => `<tr data-search="${esc(((b.reference || '') + ' ' + (b.customer_name || '') + ' ' + (b.customer_phone || '') + ' ' + (b.item_title || '') + ' ' + (b.status || '')).toLowerCase())}">
       <td class="strong num" style="direction:ltr;text-align:right">${esc(b.reference)}</td>
       <td class="item" title="${esc(b.item_title)}">${esc(b.item_title)}</td>
       <td>${esc(b.customer_name)}<div class="tiny muted" dir="ltr">${esc(b.customer_phone || b.customer_email || '')}</div></td>
@@ -660,9 +704,9 @@ const RENDER = {
       <td>${badge(b.status)}</td>
       <td class="phcell" data-bid="${b.id}"><span class="tiny muted">…</span></td>
       <td><button class="btn" data-act="photos" data-id="${b.id}" data-ref="${esc(b.reference)}">صور</button></td></tr>`).join('');
-    const tools = `<div class="panel-tools"><button class="btn btn-primary" data-act="booking-new">+ حجز جديد</button><span class="muted tiny">أي حجز بيتسجل هنا يظهر على الموقع فورًا</span></div>`;
+    const tools = `<div class="panel-tools"><button class="btn btn-primary" data-act="booking-new">+ حجز جديد</button><span class="muted tiny">أي حجز بيتسجل هنا يظهر على الموقع فورًا</span></div>` + filterInput('tbl-bookings', 'ابحث بالمرجع أو اسم العميل أو الموبايل أو الوحدة') + '<span class="filter-note tiny muted"></span>';
     return head('الحجوزات', `${(d.bookings || []).length} حجز`, d.today ? 'اليوم ' + dt(d.today) : '')
-      + panel('كل الحجوزات', (d.bookings || []).length, tools + (rows ? `<div class="scroll"><table><thead><tr><th>المرجع</th><th>الوحدة</th><th>العميل</th><th>الإقامة</th><th>أفراد</th><th>الإجمالي</th><th>الحالة</th><th>صور</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد حجوزات', 'أول حجز يتعمل هيظهر هنا فورًا.')));
+      + panel('كل الحجوزات', (d.bookings || []).length, tools + (rows ? `<div class="scroll"><table id="tbl-bookings"><thead><tr><th>المرجع</th><th>الوحدة</th><th>العميل</th><th>الإقامة</th><th>أفراد</th><th>الإجمالي</th><th>الحالة</th><th>صور</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد حجوزات', 'أول حجز يتعمل هيظهر هنا فورًا.')));
   },
 
   front(d) {
@@ -781,10 +825,10 @@ const RENDER = {
   },
 
   supRates(d) {
-    const rows = (d.rates || []).map((r) => `<tr><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num" dir="ltr" style="font-variant-numeric:tabular-nums">${esc(r.valid_from || '—')} → ${esc(r.valid_to || '—')}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
+    const rows = (d.rates || []).map((r) => `<tr data-search="${esc(((r.hotel || '') + ' ' + (r.room || '') + ' ' + (r.valid_from || '') + ' ' + (r.valid_to || '') + ' ' + (r.currency || '')).toLowerCase())}"><td class="strong">${esc(r.hotel)}</td><td>${esc(r.room)}</td><td class="num" dir="ltr" style="font-variant-numeric:tabular-nums">${esc(r.valid_from || '—')} → ${esc(r.valid_to || '—')}</td><td class="num strong">${money(r.price_single, r.currency)}</td><td class="num">${r.price_double ? money(r.price_double, r.currency) : '—'}</td><td class="num">${r.price_triple ? money(r.price_triple, r.currency) : '—'}</td>
       <td><button class="btn" data-act="sup-rate" data-room="${r.room_id}" data-from="${esc(r.valid_from)}" data-to="${esc(r.valid_to || '')}" data-s="${r.price_single || ''}" data-d="${r.price_double || ''}" data-t="${r.price_triple || ''}" data-cur="${esc(r.currency || 'EGP')}">تعديل</button></td></tr>`).join('');
     return head('الأسعار', `${(d.rates || []).length} فترة سعرية — بنعرض أحدث 500`, 'اضغط «تعديل» لتغيير سعر الفترة — بيتزامن مع الموقع فورًا')
-      + panel('فترات الأسعار', (d.rates || []).length, rows ? `<div class="scroll"><table><thead><tr><th>الفندق</th><th>الغرفة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد أسعار', ''));
+      + panel('فترات الأسعار', (d.rates || []).length, filterInput('tbl-rates', 'ابحث بالفندق أو الغرفة أو التاريخ') + '<span class="filter-note tiny muted"></span>' + (rows ? `<div class="scroll"><table id="tbl-rates"><thead><tr><th>الفندق</th><th>الغرفة</th><th>الفترة</th><th>فردي</th><th>مزدوج</th><th>ثلاثي</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('لا توجد أسعار', '')));
   }
 };
 
@@ -847,6 +891,8 @@ async function boot() {
     if (confirm('عمليات مرفوضة من الخادم:\n' + lines + '\n\nتحذفها من القائمة؟')) ACTIONS['queue-clear']();
   });
   $('refreshBtn').addEventListener('click', () => { if (S.view) loadView(S.view, false); });
+  document.addEventListener('input', (e) => { if (e.target && e.target.classList && e.target.classList.contains('filter-input')) applyFilter(e.target); });
+  if (window.xt.onUpdateReady) window.xt.onUpdateReady((info) => toast('التحديث ' + (info && info.version ? info.version : '') + ' اتنزّل — هيتثبت لما تقفل البرنامج', false));
   $('userBtn').addEventListener('click', () => { $('userMenu').hidden = !$('userMenu').hidden; });
   document.addEventListener('click', (e) => { if (!e.target.closest('.user-menu')) $('userMenu').hidden = true; });
 
