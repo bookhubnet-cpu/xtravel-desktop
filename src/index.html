@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; font-src 'self'">
+<title>XTravel</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<section id="login" class="login">
+  <div class="login-brand">
+    <div class="brand-mark"><span class="mark-x">X</span><span class="mark-t">Travel</span></div>
+    <div class="brand-line"></div>
+    <h1>منصة إدارة السفر والإقامة</h1>
+    <p>نسخة سطح المكتب — للفنادق ومكاتب السياحة والموردين. كل حساب يفتح مساحته فقط، على نفس بيانات الموقع الحقيقية.</p>
+    <ul class="brand-points">
+      <li>اتصال مباشر بالخادم: الحجز وتعديل السعر والتوفر يظهر لحظيًا</li>
+      <li>يشتغل على آخر بيانات محفوظة لو انقطع الإنترنت</li>
+      <li>تحديث من داخل البرنامج</li>
+    </ul>
+    <div class="brand-foot">xtravel.rf.gd</div>
+  </div>
+
+  <div class="login-form-wrap">
+    <form id="loginForm" class="login-card" autocomplete="off">
+      <h2>تسجيل الدخول</h2>
+      <p class="sub">ادخل ببيانات حسابك في اكسترافل. البرنامج يتعرّف على دورك تلقائيًا.</p>
+
+      <label class="field">
+        <span>البريد الإلكتروني</span>
+        <input id="email" type="email" dir="ltr" placeholder="name@company.com" required autocomplete="username">
+      </label>
+
+      <label class="field">
+        <span>كلمة المرور</span>
+        <div class="pw">
+          <input id="password" type="password" dir="ltr" placeholder="••••••••" required autocomplete="current-password">
+          <button type="button" id="togglePw" class="ghost-btn">إظهار</button>
+        </div>
+      </label>
+
+      <div id="loginError" class="alert" hidden></div>
+
+      <button id="loginBtn" class="primary-btn" type="submit">
+        <span class="btn-label">دخول</span>
+        <span class="spinner" hidden></span>
+      </button>
+
+      <div class="login-meta">
+        <span class="dot" id="netDot"></span>
+        <span id="netText">جارٍ التحقق من الاتصال…</span>
+      </div>
+      <div class="login-foot">
+        <span id="appVersion">الإصدار —</span>
+        <span><button type="button" class="link-btn" id="openSignup">حساب جديد</button> · <button type="button" class="link-btn" id="openSite">فتح الموقع</button></span>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section id="signup" class="login" hidden>
+  <div class="login-brand">
+    <div class="brand-mark"><span class="mark-x">X</span><span class="mark-t">Travel</span></div>
+    <div class="brand-line"></div>
+    <h1>افتح حساب منشأتك</h1>
+    <p>الفنادق ومكاتب السياحة والموردون يسجلون بياناتهم بنفسهم. الحساب بيبدأ فاضي تمامًا — انت اللي بتضيف وحداتك وأسعارك وحجوزاتك.</p>
+    <ul class="brand-points">
+      <li>تحقق من بريدك قبل التفعيل</li>
+      <li>الحساب يفضل «قيد المراجعة» لحد ما نتأكد إنه حقيقي</li>
+      <li>مفيش أي بيانات تجريبية بتظهر لحسابك</li>
+    </ul>
+    <div class="brand-foot">xtravel.rf.gd</div>
+  </div>
+  <div class="login-form-wrap">
+    <form id="signupForm" class="login-card" autocomplete="off">
+      <h2>حساب جديد</h2>
+      <p class="sub">اختار نوع الحساب واكتب بيانات المنشأة.</p>
+      <div class="role-pick" id="rolePick">
+        <button type="button" class="role-opt active" data-role="hotel"><b>فندق</b><small>غرف وأسعار وتوفر وحجوزات</small></button>
+        <button type="button" class="role-opt" data-role="agent"><b>مكتب سياحة</b><small>عملاء وحجوزات وعمولات</small></button>
+        <button type="button" class="role-opt" data-role="supplier"><b>مورد</b><small>فنادق وغرف وأسعار</small></button>
+      </div>
+      <label class="field"><span>الاسم التجاري</span><input id="suBiz" required placeholder="مثال: فندق النيل بلازا"></label>
+      <label class="field"><span>البريد الإلكتروني</span><input id="suEmail" type="email" dir="ltr" required placeholder="name@company.com"></label>
+      <label class="field"><span>الموبايل</span><input id="suPhone" dir="ltr" placeholder="01xxxxxxxxx"></label>
+      <label class="field"><span>كلمة المرور (١٠ حروف على الأقل)</span><input id="suPass" type="password" dir="ltr" required></label>
+      <label class="terms"><input type="checkbox" id="suTerms"> <span>أوافق على شروط الاستخدام وسياسة الخصوصية، وعلى مراجعة الحساب قبل نشره.</span></label>
+      <div id="signupError" class="alert" hidden></div>
+      <button id="signupBtn" class="primary-btn" type="submit"><span class="btn-label">إنشاء الحساب</span></button>
+      <div class="login-foot"><span></span><button type="button" class="link-btn" id="backLogin">عندي حساب — دخول</button></div>
+    </form>
+  </div>
+</section>
+
+<section id="verify" class="login" hidden>
+  <div class="login-brand">
+    <div class="brand-mark"><span class="mark-x">X</span><span class="mark-t">Travel</span></div>
+    <div class="brand-line"></div>
+    <h1>تأكيد البريد</h1>
+    <p>بعتنالك كود من ٦ أرقام على بريدك. اكتبه هنا لتفعيل الحساب.</p>
+    <div class="brand-foot">xtravel.rf.gd</div>
+  </div>
+  <div class="login-form-wrap">
+    <form id="verifyForm" class="login-card">
+      <h2>اكتب كود التأكيد</h2>
+      <p class="sub" id="verifyTo">—</p>
+      <label class="field"><span>الكود</span><input id="vCode" dir="ltr" inputmode="numeric" maxlength="6" placeholder="000000" required></label>
+      <div id="verifyError" class="alert" hidden></div>
+      <button id="verifyBtn" class="primary-btn" type="submit"><span class="btn-label">تأكيد وتفعيل</span></button>
+      <div class="login-foot"><button type="button" class="link-btn" id="resendBtn">إعادة إرسال الكود</button><button type="button" class="link-btn" id="backLogin2">رجوع للدخول</button></div>
+    </form>
+  </div>
+</section>
+
+<section id="shell" class="shell" hidden>
+  <header class="topbar">
+    <div class="tb-right">
+      <div class="brand-mark small"><span class="mark-x">X</span><span class="mark-t">Travel</span></div>
+      <span class="role-chip" id="roleChip">—</span>
+      <span class="scope-name" id="scopeName"></span>
+    </div>
+    <div class="tb-left">
+      <div class="live" id="live"><span class="live-dot"></span><span id="liveText">—</span></div>
+      <button class="queue-badge" id="queueBadge" hidden></button>
+      <button class="icon-btn" id="refreshBtn" title="تحديث الآن">↻</button>
+      <div class="user-menu">
+        <button class="user-btn" id="userBtn"><span id="userName">—</span><span class="caret">▾</span></button>
+        <div class="menu" id="userMenu" hidden>
+          <div class="menu-head"><strong id="menuName">—</strong><small id="menuEmail"></small></div>
+          <button id="updateBtn" class="menu-plain">التحقق من التحديثات</button>
+          <button id="logoutBtn">تسجيل الخروج</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="side" id="sideNav"></nav>
+    <main class="content" id="content">
+      <div class="loading">جارٍ التحميل…</div>
+    </main>
+  </div>
+</section>
+
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal">
+    <div class="modal-head"><h3 id="modalTitle">—</h3><button class="modal-x" id="modalClose">✕</button></div>
+    <form id="modalForm"><div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot"><button type="button" class="btn-ghost" id="modalCancel">إلغاء</button><button type="submit" class="btn-primary" id="modalSave">حفظ</button></div>
+    </form>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

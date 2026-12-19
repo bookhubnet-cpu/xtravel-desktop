@@ -1,0 +1,48 @@
+name: build-windows
+
+# Builds the Windows portable build and the setup installer, then publishes a
+# release the app's in-app updater reads (updates/win/latest.json on the site).
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm' }
+      - run: npm ci
+      - name: Build portable + installer
+        run: npx electron-builder --win portable nsis --x64 --publish never -c.win.signAndEditExecutable=true
+      - name: Checksums + update feed
+        shell: pwsh
+        run: |
+          Get-ChildItem dist/*.exe, dist/*.zip | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$($_.Name)  $h  $($_.Length)" | Out-File -Append dist/SHA256SUMS.txt -Encoding utf8
+          }
+          $setup = Get-ChildItem dist/XTravel-Setup-*.exe | Select-Object -First 1
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $feed = [ordered]@{
+            version = $ver
+            url     = "https://xtravel.rf.gd/updates/win/$($setup.Name)"
+            sha256  = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+            size    = $setup.Length
+            min_version = "1.0.0"
+            notes   = "XTravel desktop $ver"
+            released_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          }
+          $feed | ConvertTo-Json | Out-File -Encoding utf8 dist/latest.json
+          Get-Content dist/SHA256SUMS.txt
+          Get-Content dist/latest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xtravel-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+            dist/latest.json

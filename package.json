@@ -1,0 +1,63 @@
+{
+  "name": "xtravel-desktop",
+  "productName": "XTravel",
+  "version": "1.0.0",
+  "description": "XTravel — نسخة سطح المكتب لإدارة الفنادق والمكاتب والموردين",
+  "author": {
+    "name": "XTravel Technologies"
+  },
+  "license": "UNLICENSED",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable nsis --x64",
+    "dist:dir": "electron-builder --win --dir"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "gd.rf.xtravel.desktop",
+    "productName": "XTravel",
+    "copyright": "© 2026 XTravel Technologies",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "XTravel-Portable-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "XTravel-Setup-${version}.exe",
+      "shortcutName": "XTravel"
+    },
+    "compression": "store"
+  }
+}
