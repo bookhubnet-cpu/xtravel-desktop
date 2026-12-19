@@ -783,11 +783,20 @@ const RENDER = {
 
   front(d) {
     const table = (list) => {
-      const rows = (list || []).map((b) => `<tr><td class="strong num" style="direction:ltr;text-align:right">${esc(b.reference)}</td><td>${esc(b.customer_name)}</td><td class="item" title="${esc(b.item_title)}">${esc(b.item_title)}</td><td class="num">${range(b.check_in, b.check_out)}</td><td>${badge(b.status)}</td></tr>`).join('');
-      return rows ? `<table><thead><tr><th>المرجع</th><th>العميل</th><th>الوحدة</th><th>الإقامة</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>` : empty('مفيش حركة النهاردة', '');
+      const rows = (list || []).map((b) => `<tr><td class="strong num" style="direction:ltr;text-align:right">${esc(b.reference)}</td>
+        <td>${esc(b.customer_name)}<div class="tiny muted" dir="ltr">${esc(b.customer_phone || '')}</div></td>
+        <td class="item" title="${esc(b.item_title)}">${esc(b.item_title)}</td>
+        <td class="num">${range(b.check_in, b.check_out)}</td>
+        <td class="num">${b.guests || 0}</td>
+        <td class="num strong">${money(b.gross_amount, 'ج.م')}</td>
+        <td style="white-space:nowrap">${stayBadge(b.status, b.stay_status)}</td></tr>`).join('');
+      return rows
+        ? `<div class="scroll"><table><thead><tr><th>المرجع</th><th>العميل</th><th>الوحدة</th><th>الإقامة</th><th>أفراد</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : empty('لا حركة وصول أو مغادرة اليوم', 'حركة اليوم بتظهر هنا أول ما يحين موعد الوصول أو المغادرة.', 'door');
     };
     return head('الوصول والمغادرة', 'حركة اليوم', dt(new Date().toISOString().slice(0, 10)))
-      + `<div class="grid2">${panel('وصول اليوم', (d.arrivals.bookings || []).length, table(d.arrivals.bookings))}${panel('مغادرة اليوم', (d.departures.bookings || []).length, table(d.departures.bookings))}</div>`;
+      + panel('وصول اليوم', (d.arrivals.bookings || []).length, table(d.arrivals.bookings))
+      + panel('مغادرة اليوم', (d.departures.bookings || []).length, table(d.departures.bookings));
   },
 
   invoices(d) {
