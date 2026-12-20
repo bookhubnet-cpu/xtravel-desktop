@@ -11,7 +11,10 @@ const os = require('os');
 const path = require('path');
 const { URL } = require('url');
 
-const FEED = process.env.XT_UPDATE_FEED || 'https://raw.githubusercontent.com/bookhubnet-cpu/xtravel-desktop/main/updates/win/latest.json';
+const FEEDS = process.env.XT_UPDATE_FEED ? [process.env.XT_UPDATE_FEED] : [
+  'https://xtravel.rf.gd/updates/win/latest.json',
+  'https://raw.githubusercontent.com/bookhubnet-cpu/xtravel-desktop/main/updates/win/latest.json'
+];
 
 function cmp(a, b) {
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
@@ -31,12 +34,28 @@ function get(url, redirects = 0) {
   });
 }
 
+async function readFeed(url) {
+  const res = await get(url);
+  if (res.statusCode !== 200) throw new Error('feed_' + res.statusCode);
+  const chunks = []; for await (const c of res) chunks.push(c);
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+async function bestFeed() {
+  let best = null, lastErr = 'feed_unavailable';
+  for (const url of FEEDS) {
+    try {
+      const f = await readFeed(url);
+      if (!best || cmp(String(f.version || '0'), String(best.version || '0')) > 0) best = f;
+    } catch (e) { lastErr = e.message; }
+  }
+  if (!best) throw new Error(lastErr);
+  return best;
+}
+
 async function check(currentVersion) {
   try {
-    const res = await get(FEED);
-    if (res.statusCode !== 200) return { ok: false, reason: 'feed_' + res.statusCode };
-    const chunks = []; for await (const c of res) chunks.push(c);
-    const feed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const feed = await bestFeed();
     const latest = String(feed.version || '0.0.0');
     const minVersion = String(feed.min_version || '0.0.0');
     const belowMinimum = minVersion !== '0.0.0' && cmp(currentVersion, minVersion) < 0;
