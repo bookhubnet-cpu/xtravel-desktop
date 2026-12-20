@@ -1,9 +1,9 @@
 {
-  "version": "1.0.13",
-  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.13/XTravel-Setup-1.0.13.exe",
-  "sha256": "8dff704f30cb5ba8e556ba5d6daadb3c611144c611f5f657ba408459f0d3a079",
-  "size": 74431077,
+  "version": "1.0.14",
+  "url": "https://github.com/bookhubnet-cpu/xtravel-desktop/releases/download/v1.0.14/XTravel-Setup-1.0.14.exe",
+  "sha256": "8b7ac0e84a86c465fe74d94070b72357bd0cf322bfee748674f323f63105b365",
+  "size": 74429782,
   "min_version": "1.0.0",
-  "notes": "XTravel desktop 1.0.13 — تواريخ حقيقية بدل 0000-00-00، إجمالي عمولات واضح، كتالوج بعملة واحدة، وبيانات الغرف والأسعار مكتملة الوصف.",
-  "released_at": "2026-12-19T23:52:08Z"
+  "notes": "XTravel desktop 1.0.14 — تحديث موثوق من الموقع، مع إصلاحات التواريخ والعمولات والكتالوج.",
+  "released_at": "2026-12-20T00:24:25Z"
 }
